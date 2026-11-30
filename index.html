@@ -57,12 +57,9 @@
   <div class="container">
     <figure class="fig">
       <a class="zoom" href="static/images/teaser.jpg" target="_blank" rel="noopener" title="Open the figure at full size"><img src="static/images/teaser.jpg" alt="Fix4D teaser: recovered motion on ADT and DAVIS, the three corrections, and dynamic-point error of four trackers with and without Fix4D" width="2400" height="990"></a>
-      <figcaption><strong>Fix4D repurposes video generative priors to correct coarse 4D trajectories.</strong>
-        (a) On ADT, Fix4D recovers motion underestimated by 4RC, largely reducing dynamic-point error; DAVIS further illustrates
-        refinement on in-the-wild videos. (b) Given RGB video and coarse trajectories, Fix4D corrects initial geometry and temporal
-        displacement, while adapted handover refinement corrects their composition across chunks. (c) Trained exclusively on 4RC
-        proposals, the same refiner improves dynamic-point tracking across four backbones on WorldTrack and hand&ndash;object interaction (HOI) benchmarks without
-        retraining.</figcaption>
+      <figcaption><strong>Fix4D refines coarse 4D trajectories with video generative priors.</strong>
+        (a) It recovers motion that 4RC misses, on ADT and DAVIS. (b) It corrects where points start, how they move, and how chunks
+        join. (c) Trained only on 4RC, it lowers dynamic-point error for four trackers.</figcaption>
     </figure>
   </div>
 </section>
@@ -91,13 +88,11 @@
       improving tracking beyond geometry correction alone, while informative coarse motion yields further gains.
     </p>
     <ul class="highlights">
-      <li><strong>Joint, video-native 4D correction.</strong> Corrections to the first-frame geometry and the subsequent displacements
-        of coarse trajectories are predicted jointly in a shared video-native latent space, using source-indexed representations and
-        projection-guided video feature fusion.</li>
-      <li><strong>Transferable trajectory refinement.</strong> A single model trained on 4RC proposals improves average dynamic-point
-        accuracy across diverse tracking backbones without retraining, including on entirely held-out datasets.</li>
-      <li><strong>Extension to long-video tracking.</strong> The refiner is adapted to chunk handovers, combining moving-point
-        association and overlap correction with gated merging of successive trajectory segments.</li>
+      <li><strong>Joint, video-native correction.</strong> Geometry and motion are corrected together in a video model's latent
+        space.</li>
+      <li><strong>Transfers across trackers.</strong> Trained on 4RC, it improves other trackers and held-out datasets without
+        retraining.</li>
+      <li><strong>Long videos.</strong> An adapted refiner fixes associations and overlaps at chunk handovers.</li>
     </ul>
     <ul class="keywords">
       <li>4D Point Tracking</li>
@@ -112,36 +107,31 @@
   <div class="container">
     <h2>Method</h2>
     <p class="lead">
-      A frozen 4D reconstruction model, such as 4RC, supplies coarse 3D point trajectories and cameras; Fix4D refines them from the
-      same RGB video.
+      Fix4D refines the coarse trajectories of a frozen 4D tracker, such as 4RC, from the same RGB video.
     </p>
     <figure class="fig">
       <a class="zoom" href="static/images/architecture.jpg" target="_blank" rel="noopener" title="Open the figure at full size"><img src="static/images/architecture.jpg" alt="Fix4D architecture: latent refinement with an RGB tower and a correction tower, and the long-video rollout with handover refinement" loading="lazy" width="2400" height="1237"></a>
-      <figcaption><strong>Fix4D architecture.</strong> (a) The local refiner jointly predicts corrections to first-frame geometry and
-        subsequent 3D displacements from coarse trajectories and RGB video. The decoded corrections update the supplied trajectories.
-        (b) Long-video rollout applies geometry correction only in the first chunk and motion correction in every chunk. An adapted
-        association tower refines moving-point associations and overlap placement at chunk handovers.</figcaption>
+      <figcaption><strong>Fix4D architecture.</strong> (a) The local refiner predicts geometry and motion corrections from the RGB
+        video and coarse trajectories. (b) On long videos: geometry in the first chunk, motion in every chunk, and an association
+        tower at each handover.</figcaption>
     </figure>
     <div class="cards">
       <div class="card geo">
         <h3>Fix the geometry <span class="q">Where does the point start?</span></h3>
-        <p>One offset per point, predicted as a change of depth and camera ray; it shifts the whole trajectory.</p>
+        <p>One offset per point (depth and ray) that shifts the whole trajectory.</p>
       </div>
       <div class="card mot">
         <h3>Fix the motion <span class="q">How does it move?</span></h3>
-        <p>A displacement correction for every later frame; each point keeps its identity through its source pixel.</p>
+        <p>A displacement correction for every later frame.</p>
       </div>
       <div class="card ho">
         <h3>Fix the handover <span class="q">How do chunks join?</span></h3>
-        <p>Long videos run in 48-frame chunks with eight-frame overlaps; an association tower corrects the links and the overlap
-          placement at each handover.</p>
+        <p>48-frame chunks share eight frames; an association tower fixes links and overlaps.</p>
       </div>
     </div>
     <p class="prose">
-      Coarse displacements are encoded with the frozen <strong>Wan</strong> video autoencoder, so corrections live in the native
-      latent space of a pretrained video model. An <em>RGB tower</em> reads the video, a <em>correction tower</em> predicts the
-      corrections, and projection-guided fusion links each point to the RGB features at its image positions, all in one
-      deterministic forward pass.
+      Corrections are predicted in the latent space of the frozen <strong>Wan</strong> video autoencoder: an <em>RGB tower</em>
+      reads the video and a <em>correction tower</em> predicts the corrections, in one forward pass.
     </p>
   </div>
 </section>
@@ -149,9 +139,8 @@
   <div class="container">
     <h2>Results</h2>
     <p class="lead">
-      A single Fix4D model, trained only on 4RC proposals, refines four trackers without retraining: 4RC, SpatialTrackerV2 (STv2),
-      D4RT, and V-DPM. In the clips, track colour shows each point's starting height, and each clip ends with the camera moving
-      around the last frame.
+      One Fix4D model, trained only on 4RC, refines four trackers without retraining: 4RC, SpatialTrackerV2 (STv2), D4RT and
+      V-DPM. Track colour shows each point's starting height.
     </p>
     <div class="tabs">
       <div class="tab-btns" role="tablist">
@@ -163,51 +152,46 @@
       <div class="tab-panel active" id="tab-v4rc" role="tabpanel">
         <figure class="video-card">
           <video class="lazy-video" width="1776" height="758" style="aspect-ratio:1776/758" loop muted playsinline controls preload="none" poster="static/images/poster_clip_4rc.jpg" data-src="static/videos/clip_4rc.mp4"></video>
-          <figcaption><strong>Recovering motion the tracker misses.</strong> Fix4D refines 4RC. On hand&ndash;object clips (HOT3D,
-            DexYCB) the refined tracks follow the hand and the object much closer to the ground truth; on real DAVIS videos, which
-            have no 3D ground truth, Fix4D recovers motion that 4RC underestimates. The numbers below the hand&ndash;object panels are the dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
+          <figcaption><strong>Recovering motion the tracker misses.</strong> Fix4D refines 4RC on hand&ndash;object clips (HOT3D, DexYCB)
+            and on real DAVIS videos. Numbers: dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
         </figure>
       </div>
       <div class="tab-panel" id="tab-vd4rt" role="tabpanel">
         <figure class="video-card">
           <video class="lazy-video" width="1776" height="758" style="aspect-ratio:1776/758" loop muted playsinline controls preload="none" poster="static/images/poster_clip_d4rt.jpg" data-src="static/videos/clip_d4rt.mp4"></video>
-          <figcaption><strong>The same model on D4RT.</strong> Without retraining, Fix4D refines D4RT. On HO3D and H2O the hand and object tracks
-            move closer to the ground truth, and on DAVIS the refined tracks follow the kite surfer further. The numbers below the hand&ndash;object panels are the dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
+          <figcaption><strong>The same model on D4RT.</strong> Without retraining, Fix4D refines D4RT on HO3D, H2O and DAVIS. Numbers: dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
         </figure>
       </div>
       <div class="tab-panel" id="tab-vstatic" role="tabpanel">
         <figure class="video-card">
           <video class="lazy-video" width="1776" height="758" style="aspect-ratio:1776/758" loop muted playsinline controls preload="none" poster="static/images/poster_clip_static.jpg" data-src="static/videos/clip_static.mp4"></video>
-          <figcaption><strong>Motion from the video itself.</strong> Here the input is 4RC's first frame repeated for all 48 frames, so
-            the tracks contain no motion at all. Using the video alone, Fix4D recovers the motion of the hand and the object, and on
-            DAVIS the motion of a drifting car and a walking person. The numbers below the hand&ndash;object panels are the dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
+          <figcaption><strong>Motion from the video itself.</strong> The input repeats 4RC's first frame for all 48 frames, so it has
+            no motion; Fix4D recovers the motion from the video. Numbers: dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
         </figure>
       </div>
       <div class="tab-panel" id="tab-vlong" role="tabpanel">
         <figure class="video-card">
           <video class="lazy-video" width="1784" height="424" style="aspect-ratio:1784/424" loop muted playsinline controls preload="none" poster="static/images/poster_clip_long.jpg" data-src="static/videos/clip_long.mp4"></video>
-          <figcaption><strong>Refining every chunk and every handover.</strong> A 300-frame HO3D clip, processed in 48-frame chunks that share eight
-            frames. Fix4D refines every chunk, and handover refinement corrects associations and overlap placement at each handover;
-            the gap in dynamic-point error between 4RC and 4RC + Fix4D widens chunk after chunk. Right: per-frame dynamic-point EPE
-            with the gap shaded, and below it the mean gap per chunk (amber: Fix4D higher).</figcaption>
+          <figcaption><strong>Refining every chunk and every handover.</strong> A 300-frame HO3D clip in 48-frame chunks; the error gap
+            between 4RC and 4RC + Fix4D widens chunk after chunk. Right: per-frame dynamic-point EPE and the mean gap per chunk
+            (amber: Fix4D higher).</figcaption>
         </figure>
       </div>
     </div>
     <h3 class="subhead">Qualitative comparison</h3>
     <figure class="fig">
       <a class="zoom" href="static/images/qualitative.jpg" target="_blank" rel="noopener" title="Open the figure at full size"><img src="static/images/qualitative.jpg" alt="Qualitative 4D tracking refinement on hand-object and DAVIS videos" loading="lazy" width="2400" height="1742"></a>
-      <figcaption><strong>Qualitative 4D tracking refinement.</strong> Fix4D refines trajectories from 4RC (top) and D4RT (middle)
-        without retraining, and recovers motion from static 4RC inputs (bottom). Left: HOI examples with ground truth and
-        dynamic-point EPE (cm) of the displayed tracks. Right: in-the-wild DAVIS examples.</figcaption>
+      <figcaption><strong>Qualitative 4D tracking refinement.</strong> Fix4D refines 4RC (top) and D4RT (middle), and recovers
+        motion from static 4RC inputs (bottom). Left: hand&ndash;object clips with ground truth and dynamic-point EPE (cm). Right:
+        DAVIS.</figcaption>
     </figure>
     <details class="more">
       <summary><i class="fa-solid fa-chevron-right"></i> More qualitative results</summary>
       <figure class="fig">
         <a class="zoom" href="static/images/more_qualitative.jpg" target="_blank" rel="noopener" title="Open the figure at full size"><img src="static/images/more_qualitative.jpg" alt="Additional qualitative results for four trackers and static inputs" loading="lazy" width="2400" height="3116"></a>
-        <figcaption><strong>Additional qualitative results.</strong> Fix4D refines trajectories from 4RC, STv2, D4RT and V-DPM
-          without retraining, and recovers motion from static 4RC inputs, i.e. 4RC's first-frame 3D positions repeated for all 48
-          frames, with the RGB video unchanged (bottom). Left: HOI examples with ground truth and dynamic-point EPE (cm) of the
-          displayed tracks. Right: in-the-wild DAVIS examples.</figcaption>
+        <figcaption><strong>Additional qualitative results.</strong> Fix4D refines 4RC, STv2, D4RT and V-DPM, and recovers motion
+          from static 4RC inputs (bottom). Left: hand&ndash;object clips with ground truth and dynamic-point EPE (cm). Right:
+          DAVIS.</figcaption>
       </figure>
     </details>
     <h3 class="subhead">Quantitative results</h3>
@@ -245,10 +229,9 @@
           </table>
         </div>
         <p class="scroll-hint"><i class="fa-solid fa-arrows-left-right"></i> scroll the table sideways for all datasets</p>
-        <p class="table-caption"><strong>General 3D tracking on WorldTrack.</strong> 172 videos from ADT, Dynamic Replica (DR), PointOdyssey
-          (PO), and Panoptic Studio (PStudio). APD (%, &uarr;) and EPE (m, &darr;) on all and dynamic points over 48 frames, with one
-          median scale per sequence. Avg is the mean across four datasets. A single Fix4D checkpoint refines 4RC, STv2, D4RT, and
-          V-DPM.</p>
+        <p class="table-caption"><strong>General 3D tracking on WorldTrack.</strong> 172 videos from ADT, Dynamic Replica (DR),
+          PointOdyssey (PO) and Panoptic Studio (PStudio); 48 frames, one median scale per sequence; Avg over the four
+          datasets.</p>
       </div>
       <div class="tab-panel" id="tab-thoi" role="tabpanel">
         <div class="table-wrap xwide">
@@ -277,9 +260,9 @@
           </table>
         </div>
         <p class="scroll-hint"><i class="fa-solid fa-arrows-left-right"></i> scroll the table sideways for all datasets</p>
-        <p class="table-caption"><strong>Hand&ndash;object interaction tracking on HO3D, H2O, DexYCB, ARCTIC, HOT3D, and TACO.</strong>
-          401 clips; HO3D, H2O, and ARCTIC are held-out datasets. APD (%, &uarr;) and EPE (m, &darr;) over 48 frames, reported for
-          all / dynamic points with one median scale per sequence. Avg is the six-dataset mean. The same Fix4D checkpoint refines 4RC, STv2, D4RT, and V-DPM.</p>
+        <p class="table-caption"><strong>Hand&ndash;object interaction tracking.</strong> 401 clips from HO3D, H2O, DexYCB, ARCTIC,
+          HOT3D and TACO (HO3D, H2O and ARCTIC held out); 48 frames, one median scale per sequence; Avg over the six
+          datasets.</p>
       </div>
     </div>
   </div>
