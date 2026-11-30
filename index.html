@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fix4D: Repurposing Video Generative Priors for 4D Tracking Refinement</title>
+  <meta name="description" content="Fix4D repurposes video generative priors to refine the 4D point trajectories of existing trackers: it jointly corrects first-frame geometry and subsequent motion in the native latent space of a frozen video autoencoder.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Fix4D: Repurposing Video Generative Priors for 4D Tracking Refinement">
+  <meta property="og:description" content="Fix4D refines the 4D point trajectories of existing trackers with video generative priors: one model, trained on 4RC proposals, improves 4RC, SpatialTrackerV2, D4RT and V-DPM without retraining.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:url" content="https://batfacewayne.github.io/Fix4D.io/">
+  <meta property="og:image" content="https://batfacewayne.github.io/Fix4D.io/static/images/social.jpg">
+  <meta name="twitter:image" content="https://batfacewayne.github.io/Fix4D.io/static/images/social.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="static/css/style.css">
+  <link rel="icon" type="image/svg+xml" href="static/images/favicon.svg">
+</head>
+<body id="top">
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="nav-brand" href="#top">Fix4D</a>
+    <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
+    <ul class="nav-links">
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#method">Method</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#bibtex">BibTeX</a></li>
+    </ul>
+  </div>
+</nav>
+<header class="hero">
+  <div class="container narrow">
+    <h1 class="title">
+      <span class="brand">Fix4D</span>
+      <span class="subtitle">Repurposing Video Generative Priors for 4D Tracking Refinement</span>
+    </h1>
+    <ul class="authors anon">
+      <li>Anonymous authors</li>
+    </ul>
+    <div class="buttons">
+      <span class="btn btn-disabled"><i class="fa-solid fa-file-pdf"></i> Paper <span class="soon">(coming soon)</span></span>
+      <a class="btn btn-primary" href="https://www.youtube.com/watch?v=niUaMXB52Vk" target="_blank" rel="noopener"><i class="fa-brands fa-youtube"></i> Video</a>
+      <span class="btn btn-disabled"><i class="fa-brands fa-github"></i> Code <span class="soon">(coming soon)</span></span>
+    </div>
+  </div>
+</header>
+<section class="section section-tight">
+  <div class="container">
+    <figure class="fig">
+      <a class="zoom" href="static/images/teaser.jpg" target="_blank" rel="noopener" title="Open the figure at full size"><img src="static/images/teaser.jpg" alt="Fix4D teaser: recovered motion on ADT and DAVIS, the three corrections, and dynamic-point error of four trackers with and without Fix4D" width="2400" height="990"></a>
+      <figcaption><strong>Fix4D repurposes video generative priors to correct coarse 4D trajectories.</strong>
+        (a) On ADT, Fix4D recovers motion underestimated by 4RC, largely reducing dynamic-point error; DAVIS further illustrates
+        refinement on in-the-wild videos. (b) Given RGB video and coarse trajectories, Fix4D corrects initial geometry and temporal
+        displacement, while adapted handover refinement corrects their composition across chunks. (c) Trained exclusively on 4RC
+        proposals, the same refiner improves dynamic-point tracking across four backbones on WorldTrack and hand&ndash;object interaction (HOI) benchmarks without
+        retraining.</figcaption>
+    </figure>
+  </div>
+</section>
+<section id="overview" class="section">
+  <div class="container narrow">
+    <h2>Overview</h2>
+    <div class="video-embed">
+      <iframe src="https://www.youtube-nocookie.com/embed/niUaMXB52Vk?rel=0" title="Fix4D video" loading="lazy"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    </div>
+    <h3 class="sub">Abstract</h3>
+    <p>
+      Feed-forward 4D reconstruction methods recover geometry and motion from monocular video, but their trajectories can start at
+      inaccurate 3D positions and underestimate displacement, especially during rapid articulation and object manipulation.
+      We introduce <strong>Fix4D</strong>, which repurposes video generative priors to refine existing 4D trajectories rather than
+      predict them anew. Coarse trajectories supply point identities, first-frame geometry, and subsequent displacements, providing a
+      structured reference for correcting placement and motion errors. Conditioned on these trajectories and the observed RGB video,
+      Fix4D jointly predicts corrections to both components in the native latent space of a frozen video autoencoder.
+      Source-indexed representations preserve point identities, while projection-guided feature fusion connects them to
+      spatiotemporal RGB evidence. The decoded corrections update the coarse trajectories in a single deterministic forward pass.
+      We further adapt the refiner for association and overlap correction at chunk handovers in long videos.
+      Trained only on 4RC proposals, a single Fix4D model reduces average dynamic-point error across four tracking backbones without
+      retraining, including on entirely held-out datasets, and achieves state-of-the-art 4D tracking performance on both
+      general-scene and hand&ndash;object interaction benchmarks. Even from static trajectory inputs, Fix4D recovers missing motion,
+      improving tracking beyond geometry correction alone, while informative coarse motion yields further gains.
+    </p>
+    <ul class="highlights">
+      <li><strong>Joint, video-native 4D correction.</strong> Corrections to the first-frame geometry and the subsequent displacements
+        of coarse trajectories are predicted jointly in a shared video-native latent space, using source-indexed representations and
+        projection-guided video feature fusion.</li>
+      <li><strong>Transferable trajectory refinement.</strong> A single model trained on 4RC proposals improves average dynamic-point
+        accuracy across diverse tracking backbones without retraining, including on entirely held-out datasets.</li>
+      <li><strong>Extension to long-video tracking.</strong> The refiner is adapted to chunk handovers, combining moving-point
+        association and overlap correction with gated merging of successive trajectory segments.</li>
+    </ul>
+    <ul class="keywords">
+      <li>4D Point Tracking</li>
+      <li>Video Generative Priors</li>
+      <li>Trajectory Refinement</li>
+      <li>Hand&ndash;Object Interaction</li>
+      <li>Long-Video Tracking</li>
+    </ul>
+  </div>
+</section>
+<section id="method" class="section alt">
+  <div class="container">
+    <h2>Method</h2>
+    <p class="lead">
+      A frozen 4D reconstruction model, such as 4RC, supplies coarse 3D point trajectories and cameras; Fix4D refines them from the
+      same RGB video.
+    </p>
+    <figure class="fig">
+      <a class="zoom" href="static/images/architecture.jpg" target="_blank" rel="noopener" title="Open the figure at full size"><img src="static/images/architecture.jpg" alt="Fix4D architecture: latent refinement with an RGB tower and a correction tower, and the long-video rollout with handover refinement" loading="lazy" width="2400" height="1237"></a>
+      <figcaption><strong>Fix4D architecture.</strong> (a) The local refiner jointly predicts corrections to first-frame geometry and
+        subsequent 3D displacements from coarse trajectories and RGB video. The decoded corrections update the supplied trajectories.
+        (b) Long-video rollout applies geometry correction only in the first chunk and motion correction in every chunk. An adapted
+        association tower refines moving-point associations and overlap placement at chunk handovers.</figcaption>
+    </figure>
+    <div class="cards">
+      <div class="card geo">
+        <h3>Fix the geometry <span class="q">Where does the point start?</span></h3>
+        <p>One offset per point, predicted as a change of depth and camera ray; it shifts the whole trajectory.</p>
+      </div>
+      <div class="card mot">
+        <h3>Fix the motion <span class="q">How does it move?</span></h3>
+        <p>A displacement correction for every later frame; each point keeps its identity through its source pixel.</p>
+      </div>
+      <div class="card ho">
+        <h3>Fix the handover <span class="q">How do chunks join?</span></h3>
+        <p>Long videos run in 48-frame chunks with eight-frame overlaps; an association tower corrects the links and the overlap
+          placement at each handover.</p>
+      </div>
+    </div>
+    <p class="prose">
+      Coarse displacements are encoded with the frozen <strong>Wan</strong> video autoencoder, so corrections live in the native
+      latent space of a pretrained video model. An <em>RGB tower</em> reads the video, a <em>correction tower</em> predicts the
+      corrections, and projection-guided fusion links each point to the RGB features at its image positions, all in one
+      deterministic forward pass.
+    </p>
+  </div>
+</section>
+<section id="results" class="section">
+  <div class="container">
+    <h2>Results</h2>
+    <p class="lead">
+      A single Fix4D model, trained only on 4RC proposals, refines four trackers without retraining: 4RC, SpatialTrackerV2 (STv2),
+      D4RT, and V-DPM. In the clips, track colour shows each point's starting height, and each clip ends with the camera moving
+      around the last frame.
+    </p>
+    <div class="tabs">
+      <div class="tab-btns" role="tablist">
+        <button class="tab-btn active" data-tab="v4rc" role="tab" aria-selected="true">Refining 4RC</button>
+        <button class="tab-btn" data-tab="vd4rt" role="tab" aria-selected="false">Refining D4RT</button>
+        <button class="tab-btn" data-tab="vstatic" role="tab" aria-selected="false">From static input</button>
+        <button class="tab-btn" data-tab="vlong" role="tab" aria-selected="false">Long rollout</button>
+      </div>
+      <div class="tab-panel active" id="tab-v4rc" role="tabpanel">
+        <figure class="video-card">
+          <video class="lazy-video" width="1776" height="758" style="aspect-ratio:1776/758" loop muted playsinline controls preload="none" poster="static/images/poster_clip_4rc.jpg" data-src="static/videos/clip_4rc.mp4"></video>
+          <figcaption><strong>Recovering motion the tracker misses.</strong> Fix4D refines 4RC. On hand&ndash;object clips (HOT3D,
+            DexYCB) the refined tracks follow the hand and the object much closer to the ground truth; on real DAVIS videos, which
+            have no 3D ground truth, Fix4D recovers motion that 4RC underestimates. The numbers below the hand&ndash;object panels are the dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
+        </figure>
+      </div>
+      <div class="tab-panel" id="tab-vd4rt" role="tabpanel">
+        <figure class="video-card">
+          <video class="lazy-video" width="1776" height="758" style="aspect-ratio:1776/758" loop muted playsinline controls preload="none" poster="static/images/poster_clip_d4rt.jpg" data-src="static/videos/clip_d4rt.mp4"></video>
+          <figcaption><strong>The same model on D4RT.</strong> Without retraining, Fix4D refines D4RT. On HO3D and H2O the hand and object tracks
+            move closer to the ground truth, and on DAVIS the refined tracks follow the kite surfer further. The numbers below the hand&ndash;object panels are the dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
+        </figure>
+      </div>
+      <div class="tab-panel" id="tab-vstatic" role="tabpanel">
+        <figure class="video-card">
+          <video class="lazy-video" width="1776" height="758" style="aspect-ratio:1776/758" loop muted playsinline controls preload="none" poster="static/images/poster_clip_static.jpg" data-src="static/videos/clip_static.mp4"></video>
+          <figcaption><strong>Motion from the video itself.</strong> Here the input is 4RC's first frame repeated for all 48 frames, so
+            the tracks contain no motion at all. Using the video alone, Fix4D recovers the motion of the hand and the object, and on
+            DAVIS the motion of a drifting car and a walking person. The numbers below the hand&ndash;object panels are the dynamic-point EPE of the shown tracks (cm, lower is better).</figcaption>
+        </figure>
+      </div>
+      <div class="tab-panel" id="tab-vlong" role="tabpanel">
+        <figure class="video-card">
+          <video class="lazy-video" width="1784" height="424" style="aspect-ratio:1784/424" loop muted playsinline controls preload="none" poster="static/images/poster_clip_long.jpg" data-src="static/videos/clip_long.mp4"></video>
+          <figcaption><strong>Refining every chunk and every handover.</strong> A 300-frame HO3D clip, processed in 48-frame chunks that share eight
+            frames. Fix4D refines every chunk, and handover refinement corrects associations and overlap placement at each handover;
+            the gap in dynamic-point error between 4RC and 4RC + Fix4D widens chunk after chunk. Right: per-frame dynamic-point EPE
+            with the gap shaded, and below it the mean gap per chunk (amber: Fix4D higher).</figcaption>
+        </figure>
+      </div>
+    </div>
+    <h3 class="subhead">Qualitative comparison</h3>
+    <figure class="fig">
+      <a class="zoom" href="static/images/qualitative.jpg" target="_blank" rel="noopener" title="Open the figure at full size"><img src="static/images/qualitative.jpg" alt="Qualitative 4D tracking refinement on hand-object and DAVIS videos" loading="lazy" width="2400" height="1742"></a>
+      <figcaption><strong>Qualitative 4D tracking refinement.</strong> Fix4D refines trajectories from 4RC (top) and D4RT (middle)
+        without retraining, and recovers motion from static 4RC inputs (bottom). Left: HOI examples with ground truth and
+        dynamic-point EPE (cm) of the displayed tracks. Right: in-the-wild DAVIS examples.</figcaption>
+    </figure>
+    <details class="more">
+      <summary><i class="fa-solid fa-chevron-right"></i> More qualitative results</summary>
+      <figure class="fig">
+        <a class="zoom" href="static/images/more_qualitative.jpg" target="_blank" rel="noopener" title="Open the figure at full size"><img src="static/images/more_qualitative.jpg" alt="Additional qualitative results for four trackers and static inputs" loading="lazy" width="2400" height="3116"></a>
+        <figcaption><strong>Additional qualitative results.</strong> Fix4D refines trajectories from 4RC, STv2, D4RT and V-DPM
+          without retraining, and recovers motion from static 4RC inputs, i.e. 4RC's first-frame 3D positions repeated for all 48
+          frames, with the RGB video unchanged (bottom). Left: HOI examples with ground truth and dynamic-point EPE (cm) of the
+          displayed tracks. Right: in-the-wild DAVIS examples.</figcaption>
+      </figure>
+    </details>
+    <h3 class="subhead">Quantitative results</h3>
+    <div class="legend"><span class="r1">best</span><span class="r2">second</span><span class="r3">third</span>
+      <span>APD: average percentage within distance thresholds (%, &uarr;) &middot; EPE: end-point error (m, &darr;) &middot; each cell: all points / dynamic points</span></div>
+    <div class="tabs">
+      <div class="tab-btns" role="tablist">
+        <button class="tab-btn active" data-tab="twt" role="tab" aria-selected="true">General scenes (WorldTrack)</button>
+        <button class="tab-btn" data-tab="thoi" role="tab" aria-selected="false">Hand&ndash;object interaction</button>
+      </div>
+      <div class="tab-panel active" id="tab-twt" role="tabpanel">
+        <div class="table-wrap">
+          <table>
+<thead><tr><th rowspan="2">Method</th><th colspan="2" class="grp">ADT</th><th colspan="2" class="grp">DR</th><th colspan="2" class="grp">PO</th><th colspan="2" class="grp">PStudio</th><th colspan="2" class="grp">Avg</th></tr><tr><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th></tr></thead>
+<tbody>
+<tr class="group"><td colspan="11">Sparse tracking</td></tr>
+<tr><td>STv2</td><td><span class="r1">91.7</span> / 74.4</td><td><span class="r2">0.097</span> / 0.271</td><td>69.4 / 67.7</td><td>0.302 / 0.352</td><td>85.6 / 74.7</td><td>0.170 / 0.322</td><td>74.4 / 74.4</td><td>0.231 / 0.232</td><td>80.3 / 72.8</td><td>0.200 / 0.294</td></tr>
+<tr><td>TAPIP3D</td><td><span class="r3">87.8</span> / <span class="r3">75.9</span></td><td>0.140 / <span class="r3">0.262</span></td><td>67.8 / 68.8</td><td>0.308 / 0.333</td><td>76.3 / 59.4</td><td>0.220 / 0.410</td><td>75.6 / 75.9</td><td>0.204 / 0.202</td><td>76.9 / 70.0</td><td>0.218 / 0.302</td></tr>
+<tr class="group"><td colspan="11">Dense tracking</td></tr>
+<tr><td>MonST3R</td><td>76.1 / 54.0</td><td>0.251 / 0.448</td><td>58.0 / 53.3</td><td>0.441 / 0.564</td><td>67.4 / 53.4</td><td>0.317 / 0.509</td><td>55.3 / 55.2</td><td>0.413 / 0.414</td><td>64.2 / 54.0</td><td>0.355 / 0.484</td></tr>
+<tr><td>St4RTrack</td><td>74.2 / 64.2</td><td>0.282 / 0.361</td><td>74.3 / 73.3</td><td>0.260 / 0.233</td><td>75.1 / 70.5</td><td>0.224 / 0.249</td><td>71.7 / 72.0</td><td>0.239 / 0.237</td><td>73.8 / 70.0</td><td>0.251 / 0.270</td></tr>
+<tr><td>Any4D</td><td>59.0 / 55.6</td><td>0.399 / 0.435</td><td><span class="r3">79.6</span> / 71.5</td><td><span class="r3">0.209</span> / 0.301</td><td>76.6 / 70.3</td><td>0.208 / 0.285</td><td>65.2 / 65.1</td><td>0.284 / 0.285</td><td>70.1 / 65.6</td><td>0.275 / 0.327</td></tr>
+<tr><td>TraceAnything</td><td>77.7 / 62.1</td><td>0.230 / 0.353</td><td>60.7 / 61.4</td><td>0.571 / 0.455</td><td>53.5 / 44.7</td><td>0.672 / 0.630</td><td>72.8 / 73.0</td><td>0.261 / 0.259</td><td>66.2 / 60.3</td><td>0.433 / 0.424</td></tr>
+<tr><td>TrackCraft3R</td><td><span class="r2">90.1</span> / <span class="r1">78.0</span></td><td><span class="r3">0.113</span> / <span class="r2">0.227</span></td><td>71.0 / 59.7</td><td>0.308 / 0.456</td><td>85.0 / 71.3</td><td>0.158 / 0.296</td><td>62.3 / 62.3</td><td>0.317 / 0.317</td><td>77.1 / 67.8</td><td>0.224 / 0.324</td></tr>
+<tr><td>Point4D</td><td>84.5 / 72.1</td><td>0.262 / 0.296</td><td>77.8 / 73.5</td><td>0.234 / 0.304</td><td>83.9 / 75.2</td><td>0.178 / 0.253</td><td>69.7 / 70.3</td><td>0.264 / 0.258</td><td>79.0 / 72.8</td><td>0.235 / 0.278</td></tr>
+<tr><td>V-DPM</td><td>86.1 / 61.1</td><td>0.162 / 0.422</td><td>75.6 / 74.9</td><td>0.242 / 0.233</td><td><span class="r2">90.2</span> / <span class="r2">87.0</span></td><td><span class="r2">0.111</span> / <span class="r2">0.129</span></td><td><span class="r3">79.6</span> / <span class="r3">79.6</span></td><td><span class="r3">0.171</span> / <span class="r3">0.171</span></td><td><span class="r2">82.8</span> / <span class="r3">75.7</span></td><td><span class="r3">0.172</span> / 0.239</td></tr>
+<tr><td>D4RT</td><td>73.8 / 56.9</td><td>0.259 / 0.378</td><td>76.7 / <span class="r2">79.7</span></td><td>0.244 / 0.210</td><td>74.7 / 80.5</td><td>0.226 / 0.175</td><td><span class="r1">80.9</span> / <span class="r1">81.8</span></td><td><span class="r2">0.167</span> / <span class="r1">0.157</span></td><td>76.5 / 74.7</td><td>0.224 / 0.230</td></tr>
+<tr><td>4RC</td><td>85.5 / 54.2</td><td>0.170 / 0.474</td><td><span class="r2">82.3</span> / 76.9</td><td><span class="r2">0.184</span> / 0.265</td><td><span class="r3">90.0</span> / 81.4</td><td>0.117 / 0.204</td><td>68.1 / 68.5</td><td>0.267 / 0.264</td><td>81.5 / 70.3</td><td>0.184 / 0.302</td></tr>
+<tr class="group"><td colspan="11">Fix4D</td></tr>
+<tr class="fix4d-row"><td>4RC + Fix4D</td><td><span class="r3">87.8</span> / 68.0</td><td>0.140 / 0.302</td><td><span class="r1">88.8</span> / <span class="r1">82.5</span></td><td><span class="r1">0.131</span> / <span class="r1">0.170</span></td><td><span class="r1">92.8</span> / <span class="r3">86.4</span></td><td><span class="r1">0.085</span> / <span class="r3">0.131</span></td><td>69.6 / 69.7</td><td>0.251 / 0.250</td><td><span class="r1">84.8</span> / <span class="r2">76.6</span></td><td><span class="r1">0.152</span> / <span class="r2">0.213</span></td></tr>
+<tr class="fix4d-row"><td>STv2 + Fix4D</td><td><span class="r1">91.7</span> / <span class="r2">76.0</span></td><td><span class="r1">0.094</span> / <span class="r1">0.225</span></td><td>73.0 / 71.6</td><td>0.254 / 0.268</td><td>87.2 / 78.9</td><td>0.141 / 0.220</td><td>75.3 / 75.4</td><td>0.213 / 0.213</td><td>81.8 / 75.5</td><td>0.176 / 0.231</td></tr>
+<tr class="fix4d-row"><td>D4RT + Fix4D</td><td>73.5 / 62.1</td><td>0.259 / 0.336</td><td>76.7 / <span class="r3">78.7</span></td><td>0.237 / <span class="r2">0.197</span></td><td>74.1 / 80.2</td><td>0.228 / 0.172</td><td><span class="r2">80.8</span> / <span class="r2">81.5</span></td><td><span class="r1">0.164</span> / <span class="r1">0.157</span></td><td>76.3 / 75.6</td><td>0.222 / <span class="r3">0.216</span></td></tr>
+<tr class="fix4d-row"><td>V-DPM + Fix4D</td><td>86.0 / 64.6</td><td>0.157 / 0.340</td><td>76.1 / 75.8</td><td>0.229 / <span class="r3">0.209</span></td><td>89.1 / <span class="r1">87.5</span></td><td><span class="r3">0.113</span> / <span class="r1">0.119</span></td><td><span class="r3">79.6</span> / 79.5</td><td><span class="r3">0.171</span> / <span class="r2">0.170</span></td><td><span class="r3">82.7</span> / <span class="r1">76.8</span></td><td><span class="r2">0.167</span> / <span class="r1">0.210</span></td></tr>
+</tbody>
+          </table>
+        </div>
+        <p class="scroll-hint"><i class="fa-solid fa-arrows-left-right"></i> scroll the table sideways for all datasets</p>
+        <p class="table-caption"><strong>General 3D tracking on WorldTrack.</strong> 172 videos from ADT, Dynamic Replica (DR), PointOdyssey
+          (PO), and Panoptic Studio (PStudio). APD (%, &uarr;) and EPE (m, &darr;) on all and dynamic points over 48 frames, with one
+          median scale per sequence. Avg is the mean across four datasets. A single Fix4D checkpoint refines 4RC, STv2, D4RT, and
+          V-DPM.</p>
+      </div>
+      <div class="tab-panel" id="tab-thoi" role="tabpanel">
+        <div class="table-wrap xwide">
+          <table>
+<thead><tr><th rowspan="2">Method</th><th colspan="2" class="grp">HO3D</th><th colspan="2" class="grp">H2O</th><th colspan="2" class="grp">DexYCB</th><th colspan="2" class="grp">ARCTIC</th><th colspan="2" class="grp">HOT3D</th><th colspan="2" class="grp">TACO</th><th colspan="2" class="grp">Avg</th></tr><tr><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th><th>APD&nbsp;↑</th><th>EPE&nbsp;↓</th></tr></thead>
+<tbody>
+<tr class="group"><td colspan="15">Sparse tracking</td></tr>
+<tr><td>STv2</td><td><span class="r3">84.0</span> / 84.5</td><td><span class="r3">0.162</span> / 0.154</td><td><span class="r1">95.2</span> / 95.2</td><td><span class="r1">0.072</span> / 0.068</td><td>92.8 / 90.2</td><td>0.142 / 0.178</td><td>96.8 / 96.6</td><td>0.054 / 0.058</td><td>81.4 / 87.4</td><td>0.199 / 0.129</td><td>97.7 / 97.0</td><td>0.050 / 0.055</td><td><span class="r3">91.3</span> / 91.8</td><td>0.113 / 0.107</td></tr>
+<tr><td>TAPIP3D</td><td>82.1 / 78.0</td><td>0.188 / 0.220</td><td>89.9 / <span class="r3">96.7</span></td><td>0.102 / 0.064</td><td><span class="r3">94.8</span> / 92.6</td><td>0.106 / 0.139</td><td>97.7 / 97.7</td><td>0.044 / <span class="r2">0.045</span></td><td>64.4 / 72.5</td><td>0.349 / 0.225</td><td>98.4 / 98.1</td><td><span class="r3">0.045</span> / 0.048</td><td>87.9 / 89.2</td><td>0.139 / 0.123</td></tr>
+<tr class="group"><td colspan="15">Dense tracking</td></tr>
+<tr><td>MonST3R</td><td>76.5 / 77.5</td><td>0.221 / 0.220</td><td>71.0 / 75.8</td><td>0.237 / 0.193</td><td>89.5 / 84.4</td><td>0.120 / 0.163</td><td>91.8 / 89.5</td><td>0.090 / 0.106</td><td>73.2 / 74.9</td><td>0.263 / 0.210</td><td>89.7 / 87.6</td><td>0.097 / 0.105</td><td>82.0 / 81.6</td><td>0.171 / 0.166</td></tr>
+<tr><td>St4RTrack</td><td>76.1 / 76.8</td><td>0.227 / 0.213</td><td>77.9 / 89.3</td><td>0.188 / 0.100</td><td>91.0 / 87.2</td><td>0.109 / 0.142</td><td>95.3 / 94.2</td><td>0.063 / 0.068</td><td>69.3 / 78.0</td><td>0.295 / 0.174</td><td>90.3 / 90.1</td><td>0.096 / 0.097</td><td>83.3 / 85.9</td><td>0.163 / 0.132</td></tr>
+<tr><td>Any4D</td><td>83.4 / 80.5</td><td>0.171 / 0.194</td><td>82.8 / 86.5</td><td>0.142 / 0.114</td><td>87.6 / 83.6</td><td>0.281 / 0.369</td><td>96.1 / 95.0</td><td>0.056 / 0.062</td><td>64.6 / 74.7</td><td>0.325 / 0.202</td><td>98.1 / 97.8</td><td>0.049 / 0.052</td><td>85.4 / 86.4</td><td>0.170 / 0.165</td></tr>
+<tr><td>TraceAnything</td><td>70.2 / 72.6</td><td>0.364 / 0.272</td><td>82.6 / 92.1</td><td>0.195 / 0.086</td><td>86.6 / 84.2</td><td>0.130 / 0.150</td><td>94.4 / 93.9</td><td>0.077 / 0.083</td><td>68.0 / 74.2</td><td>0.363 / 0.222</td><td>91.7 / 89.6</td><td>0.088 / 0.099</td><td>82.2 / 84.4</td><td>0.203 / 0.152</td></tr>
+<tr><td>TrackCraft3R</td><td>79.2 / 75.1</td><td>0.200 / 0.222</td><td><span class="r3">93.2</span> / 96.5</td><td><span class="r2">0.084</span> / <span class="r3">0.063</span></td><td>89.8 / 86.4</td><td>0.179 / 0.228</td><td><span class="r1">98.7</span> / <span class="r1">98.7</span></td><td><span class="r2">0.039</span> / <span class="r1">0.041</span></td><td>79.7 / 88.9</td><td>0.211 / 0.116</td><td>98.4 / 98.0</td><td><span class="r3">0.045</span> / 0.050</td><td>89.8 / 90.6</td><td>0.127 / 0.120</td></tr>
+<tr><td>Point4D</td><td>80.1 / 81.9</td><td>0.200 / 0.187</td><td>88.4 / 95.2</td><td>0.122 / 0.070</td><td>85.1 / 85.2</td><td>0.250 / 0.280</td><td><span class="r3">98.3</span> / 97.8</td><td><span class="r3">0.041</span> / <span class="r2">0.045</span></td><td>80.2 / 85.1</td><td>0.213 / 0.140</td><td>97.1 / 96.1</td><td>0.057 / 0.064</td><td>88.2 / 90.2</td><td>0.147 / 0.131</td></tr>
+<tr><td>V-DPM</td><td>83.7 / 83.0</td><td>0.164 / 0.171</td><td>84.2 / 96.4</td><td>0.134 / 0.067</td><td>94.5 / 91.9</td><td>0.091 / 0.120</td><td>98.2 / 98.0</td><td>0.047 / 0.049</td><td>81.7 / 89.5</td><td>0.197 / 0.113</td><td>98.4 / 98.2</td><td>0.056 / 0.059</td><td>90.1 / 92.8</td><td>0.115 / <span class="r3">0.096</span></td></tr>
+<tr><td>D4RT</td><td>81.5 / 79.9</td><td>0.198 / 0.186</td><td>90.6 / 83.3</td><td>0.099 / 0.127</td><td>84.9 / 83.2</td><td>0.253 / 0.280</td><td>96.2 / 95.2</td><td>0.057 / 0.061</td><td>75.3 / 76.7</td><td>0.239 / 0.178</td><td>96.8 / 96.7</td><td>0.067 / 0.069</td><td>87.5 / 85.8</td><td>0.152 / 0.150</td></tr>
+<tr><td>4RC</td><td>79.4 / 72.9</td><td>0.203 / 0.265</td><td>92.4 / 96.5</td><td>0.095 / <span class="r3">0.063</span></td><td>93.3 / 90.6</td><td><span class="r3">0.090</span> / <span class="r3">0.114</span></td><td>97.4 / 96.0</td><td>0.046 / 0.055</td><td>75.6 / 73.8</td><td>0.246 / 0.229</td><td><span class="r3">98.6</span> / 98.3</td><td>0.050 / 0.053</td><td>89.4 / 88.0</td><td>0.122 / 0.130</td></tr>
+<tr class="group"><td colspan="15">Fix4D</td></tr>
+<tr class="fix4d-row"><td>4RC + Fix4D</td><td>81.5 / 80.5</td><td>0.183 / 0.180</td><td>92.7 / <span class="r1">97.6</span></td><td><span class="r3">0.092</span> / <span class="r1">0.055</span></td><td><span class="r1">97.0</span> / <span class="r1">96.0</span></td><td><span class="r1">0.051</span> / <span class="r1">0.058</span></td><td><span class="r2">98.6</span> / <span class="r3">98.1</span></td><td><span class="r1">0.037</span> / <span class="r1">0.041</span></td><td><span class="r1">87.2</span> / <span class="r1">95.9</span></td><td><span class="r1">0.144</span> / <span class="r1">0.066</span></td><td><span class="r1">99.7</span> / <span class="r1">99.7</span></td><td><span class="r1">0.033</span> / <span class="r1">0.035</span></td><td><span class="r1">92.8</span> / <span class="r3">94.6</span></td><td><span class="r1">0.090</span> / <span class="r1">0.072</span></td></tr>
+<tr class="fix4d-row"><td>STv2 + Fix4D</td><td><span class="r2">85.8</span> / <span class="r1">89.2</span></td><td><span class="r2">0.153</span> / <span class="r1">0.114</span></td><td><span class="r2">93.3</span> / <span class="r2">96.8</span></td><td><span class="r2">0.084</span> / <span class="r2">0.060</span></td><td>94.7 / <span class="r3">93.1</span></td><td>0.095 / 0.119</td><td>98.2 / 98.0</td><td>0.045 / 0.047</td><td><span class="r2">85.8</span> / <span class="r3">92.7</span></td><td><span class="r2">0.157</span> / <span class="r2">0.086</span></td><td><span class="r2">99.1</span> / <span class="r3">98.8</span></td><td><span class="r2">0.037</span> / <span class="r3">0.041</span></td><td><span class="r1">92.8</span> / <span class="r2">94.8</span></td><td><span class="r2">0.095</span> / <span class="r2">0.078</span></td></tr>
+<tr class="fix4d-row"><td>D4RT + Fix4D</td><td>83.7 / <span class="r3">85.7</span></td><td>0.167 / <span class="r3">0.135</span></td><td>92.1 / 91.4</td><td>0.094 / 0.086</td><td>89.2 / 88.6</td><td>0.142 / 0.163</td><td>97.6 / 97.5</td><td>0.051 / 0.053</td><td>81.3 / 89.1</td><td>0.191 / <span class="r3">0.105</span></td><td>95.3 / 94.6</td><td>0.075 / 0.078</td><td>89.9 / 91.2</td><td>0.120 / 0.104</td></tr>
+<tr class="fix4d-row"><td>V-DPM + Fix4D</td><td><span class="r1">86.4</span> / <span class="r2">88.7</span></td><td><span class="r1">0.146</span> / <span class="r2">0.122</span></td><td>86.2 / <span class="r1">97.6</span></td><td>0.127 / <span class="r2">0.060</span></td><td><span class="r2">96.1</span> / <span class="r2">94.8</span></td><td><span class="r2">0.068</span> / <span class="r2">0.081</span></td><td><span class="r1">98.7</span> / <span class="r2">98.6</span></td><td>0.044 / <span class="r3">0.046</span></td><td><span class="r3">85.2</span> / <span class="r2">93.3</span></td><td><span class="r3">0.165</span> / <span class="r2">0.086</span></td><td><span class="r1">99.7</span> / <span class="r2">99.6</span></td><td><span class="r2">0.037</span> / <span class="r2">0.039</span></td><td><span class="r2">92.1</span> / <span class="r1">95.5</span></td><td><span class="r3">0.098</span> / <span class="r1">0.072</span></td></tr>
+</tbody>
+          </table>
+        </div>
+        <p class="scroll-hint"><i class="fa-solid fa-arrows-left-right"></i> scroll the table sideways for all datasets</p>
+        <p class="table-caption"><strong>Hand&ndash;object interaction tracking on HO3D, H2O, DexYCB, ARCTIC, HOT3D, and TACO.</strong>
+          401 clips; HO3D, H2O, and ARCTIC are held-out datasets. APD (%, &uarr;) and EPE (m, &darr;) over 48 frames, reported for
+          all / dynamic points with one median scale per sequence. Avg is the six-dataset mean. The same Fix4D checkpoint refines 4RC, STv2, D4RT, and V-DPM.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="bibtex" class="section alt">
+  <div class="container narrow">
+    <h2>BibTeX</h2>
+    <div class="code-block">
+      <button class="copy-btn" aria-label="Copy BibTeX"><i class="fa-regular fa-copy"></i> Copy</button>
+<pre><code id="bibtex-code">@misc{fix4d2026,
+  title  = {Fix4D: Repurposing Video Generative Priors
+            for 4D Tracking Refinement},
+  author = {Anonymous},
+  year   = {2026}
+}</code></pre>
+    </div>
+  </div>
+</section>
+<section id="related" class="section">
+  <div class="container narrow">
+    <h2>Related Links</h2>
+    <ul class="related-list">
+      <li class="related-item">
+        <a class="related-title" href="https://arxiv.org/abs/2602.10094" target="_blank" rel="noopener">4RC: 4D Reconstruction via Conditional Querying Anytime and Anywhere</a>
+        <p class="related-meta">Yihang Luo, Shangchen Zhou, Yushi Lan, et al. <span class="related-venue">arXiv 2026</span></p>
+      </li>
+      <li class="related-item">
+        <a class="related-title" href="https://arxiv.org/abs/2507.12462" target="_blank" rel="noopener">SpatialTrackerV2: 3D Point Tracking Made Easy</a>
+        <p class="related-meta">Yuxi Xiao, Jianyuan Wang, Nan Xue, et al. <span class="related-venue">arXiv 2025</span></p>
+      </li>
+      <li class="related-item">
+        <a class="related-title" href="https://arxiv.org/abs/2512.08924" target="_blank" rel="noopener">Efficiently Reconstructing Dynamic Scenes One D4RT at a Time</a>
+        <p class="related-meta">Chuhan Zhang, Guillaume Le Moing, Skanda Koppula, et al. <span class="related-venue">arXiv 2025</span></p>
+      </li>
+      <li class="related-item">
+        <a class="related-title" href="https://arxiv.org/abs/2601.09499" target="_blank" rel="noopener">V-DPM: 4D Video Reconstruction with Dynamic Point Maps</a>
+        <p class="related-meta">Edgar Sucar, Eldar Insafutdinov, Zihang Lai, Andrea Vedaldi <span class="related-venue">arXiv 2026</span></p>
+      </li>
+      <li class="related-item">
+        <a class="related-title" href="https://arxiv.org/abs/2504.13152" target="_blank" rel="noopener">St4RTrack: Simultaneous 4D Reconstruction and Tracking in the World</a>
+        <p class="related-meta">Haiwen Feng, Junyi Zhang, Qianqian Wang, et al. <span class="related-venue">ICCV 2025</span></p>
+      </li>
+      <li class="related-item">
+        <a class="related-title" href="https://arxiv.org/abs/2609.09145" target="_blank" rel="noopener">Point4D: Long-range 4D Motion Reconstruction</a>
+        <p class="related-meta">Minsik Jeon, Jay Karhade, Deva Ramanan, Shubham Tulsiani <span class="related-venue">arXiv 2026</span></p>
+      </li>
+      <li class="related-item">
+        <a class="related-title" href="https://arxiv.org/abs/2503.20314" target="_blank" rel="noopener">Wan: Open and Advanced Large-Scale Video Generative Models</a>
+        <p class="related-meta">Team Wan et al. <span class="related-venue">arXiv 2025</span></p>
+      </li>
+    </ul>
+  </div>
+</section>
+<footer class="footer">
+  <div class="container">
+    <p>Fix4D project page.</p>
+  </div>
+</footer>
+<script src="static/js/main.js"></script>
+</body>
+</html>
